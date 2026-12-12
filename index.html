@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier Couture</title>
+<meta name="claude:search" content="Prototype d’application pour couturiers et tailleurs : commandes, mesures des clients, acomptes, dépenses et caisse. Interface mobile en français.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f4bb5">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2033;--mut:#687089;--acc:#2f4bb5;--on:#fff;--line:#dfe2ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12141c;--card:#1c1f2b;--ink:#eef0f7;--mut:#9ca3bb;--acc:#8da2ff;--on:#10132a;--line:#2f3345}}
+:root[data-theme=dark]{--bg:#12141c;--card:#1c1f2b;--ink:#eef0f7;--mut:#9ca3bb;--acc:#8da2ff;--on:#10132a;--line:#2f3345}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.3rem}h2{font-size:1rem;margin:20px 0 8px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+small{color:var(--mut)}
+label{display:block;font-size:.85rem;color:var(--mut);margin:8px 0 2px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+button{cursor:pointer}
+.p{background:var(--acc);color:var(--on);border:0;font-weight:600;margin-top:12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{border:0;border-radius:0;font-size:.85rem}
+nav .on{color:var(--acc);font-weight:700}
+a{color:var(--acc)}
+.c img{width:48%;margin-right:2%;border-radius:8px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<p style="text-align:center;margin:0 0 90px;font-size:.85rem"><a href="confidentialite.html">Confidentialité</a> · <a href="conditions.html">Conditions</a></p>
+<nav id="nav"></nav>
+<script>
+const K='atelier-couture';
+let D={orders:[],exp:[]},saved=true;
+try{D=JSON.parse(localStorage.getItem(K))||D}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){saved=false}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f=n=>(+n||0).toLocaleString('fr-FR')+' FCFA';
+const M=['Poitrine','Taille','Hanches','Épaules','Manche','Cou','Longueur haut','Longueur pantalon'];
+const S=['En cours','Terminée','Livrée'];
+let tab='Commandes',q='';
+const field=(id,l,t='text',v='')=>`<div><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v)}" ${t=='number'?'min="0" inputmode="decimal"':''}></div>`;
+const img=(file)=>new Promise(res=>{if(!file)return res('');const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.7))};i.onerror=()=>res('');i.src=u});
+function facture(i){const o=D.orders[i];
+$('app').innerHTML=`<div class="c"><h1>Facture n° ${i+1}</h1><p>Atelier Couture<br><small>${new Date().toLocaleDateString('fr-FR')}</small></p><p>Client : <b>${esc(o.nom)}</b><br>${esc(o.tel)}</p><p>${esc(o.art)}</p><hr><p>Total : ${f(o.prix)}<br>Payé : ${f(o.paye)}<br><b>Reste à payer : ${f(o.prix-o.paye)}</b></p></div><p><small>Faites une capture d’écran pour l’envoyer au client.</small></p><button class="p" onclick="draw()">Retour</button>`;scrollTo(0,0)}
+function card(o){
+const i=D.orders.indexOf(o),r=o.prix-o.paye;
+let n=o.tel.replace(/\D/g,'');if(n.length==9)n='221'+n;
+return `<div class="c"><b>${esc(o.nom)}</b> · ${esc(o.art)}<br><small>${esc(o.tel)}${o.date?' · livraison le '+o.date.split('-').reverse().join('/'):''}</small>
+<p>Prix ${f(o.prix)}<br>Reste à payer : <b>${f(r)}</b></p>
+${o.modele?`<img alt="Modèle" src="${esc(o.modele)}">`:''}${o.tissu?`<img alt="Tissu" src="${esc(o.tissu)}">`:''}<button onclick="facture(${i})">Voir la facture</button>
+<details><summary>Mesures (cm)</summary>${Object.entries(o.mes).map(([k,v])=>esc(k)+' : '+esc(v)).join('<br>')||'Aucune'}</details>
+<label>État</label><select onchange="D.orders[${i}].etat=this.value;save();draw()">${S.map(s=>`<option ${s==o.etat?'selected':''}>${s}</option>`).join('')}</select>
+${r>0?`<button class="p" onclick="solde(${i})">Marquer comme soldée</button>`:''}
+${n?`<p><a target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent('Bonjour '+o.nom+', votre commande ('+o.art+') est : '+o.etat+'. Reste à payer : '+f(r)+'.')}">Prévenir par WhatsApp</a></p>`:''}</div>`}
+function list(){
+$('list').innerHTML=D.orders.filter(o=>(o.nom+o.tel).toLowerCase().includes(q.toLowerCase())).slice().reverse().map(card).join('')||'<p><small>Aucune commande. Touchez « Nouvelle » pour commencer.</small></p>'}
+function solde(i){D.orders[i].paye=D.orders[i].prix;save();draw()}
+function reuse(tel){
+const o=[...D.orders].reverse().find(o=>o.tel&&o.tel==tel);if(!o)return;
+$('nom').value=o.nom;M.forEach((m,i)=>$('m'+i).value=o.mes[m]||'')}
+async function add(){
+const nom=$('nom').value.trim(),prix=+$('prix').value,paye=+$('paye').value;
+if(!nom||!$('art').value.trim()){$('err').textContent='Indiquez le nom du client et le modèle.';return}
+if(prix<0||paye<0||paye>prix){$('err').textContent='Vérifiez le prix et l’acompte.';return}
+const mes={};M.forEach((m,i)=>{if($('m'+i).value)mes[m]=$('m'+i).value});
+const [modele,tissu]=await Promise.all([img($('pm').files[0]),img($('pt').files[0])]);
+D.orders.push({modele,tissu,nom,tel:$('tel').value.trim(),art:$('art').value.trim(),date:$('date').value,prix,paye,mes,etat:S[0]});
+save();tab='Commandes';q='';draw()}
+function spend(){
+const l=$('el').value.trim(),m=+$('em').value;if(!l||!(m>0))return;
+D.exp.push({l,m});save();draw()}
+const CID='119690215968-3p52l8oqt8v77iqarp1kjosn845mirv8.apps.googleusercontent.com';
+const SCOPE='https://www.googleapis.com/auth/drive.appdata',NAME='atelier-couture.json';
+let msg='';
+function gis(){if($('gis'))return;const x=document.createElement('script');x.id='gis';x.src='https://accounts.google.com/gsi/client';x.onerror=()=>x.remove();document.head.appendChild(x)}
+const say=t=>{msg=t;const e=$('msg');if(e)e.textContent=t};
+function login(then){
+if(!window.google){gis();say('Connexion à Google en préparation. Vérifiez internet puis touchez de nouveau.');return}
+google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
+callback:async r=>{
+if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){say('Autorisation refusée. Cochez l’accès demandé.');return}
+say('Patientez…');
+try{await then(r.access_token)}catch(e){say('Échec ('+e.message+'). Réessayez avec internet.')}},
+error_callback:()=>say('Connexion annulée ou fenêtre bloquée.')}).requestAccessToken()}
+async function api(t,url,o={}){
+const r=await fetch('https://www.googleapis.com/'+url,{...o,headers:{Authorization:'Bearer '+t,...o.headers}});
+if(!r.ok)throw new Error('erreur '+r.status);return r}
+const find=async t=>(await(await api(t,'drive/v3/files?spaces=appDataFolder&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&q='+encodeURIComponent("name='"+NAME+"'"))).json()).files[0];
+function backup(){
+if(!D.orders.length&&!D.exp.length){say('Rien à sauvegarder. Sur un nouveau téléphone, touchez « Restaurer ».');return}
+login(async t=>{
+let file=await find(t);
+if(!file)file=await(await api(t,'drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NAME,parents:['appDataFolder']})})).json();
+await api(t,'upload/drive/v3/files/'+file.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
+say('Sauvegarde réussie le '+new Date().toLocaleString('fr-FR'))})}
+function restore(){
+login(async t=>{
+const file=await find(t);if(!file){say('Aucune sauvegarde trouvée sur ce compte.');return}
+const data=await(await api(t,'drive/v3/files/'+file.id+'?alt=media')).json();
+if(!Array.isArray(data.orders)||!Array.isArray(data.exp))throw new Error('fichier illisible');
+if(!confirm('Remplacer les données de ce téléphone par la sauvegarde du '+new Date(file.modifiedTime).toLocaleString('fr-FR')+' ?')){say('Restauration annulée.');return}
+D=data;saved=true;save();say(saved?'Données restaurées.':'Mémoire du téléphone insuffisante.')})}
+function draw(){
+let h=`<h1>${tab=='Nouvelle'?'Nouvelle commande':tab}</h1>`;
+if(!saved)h+='<p>Attention : sauvegarde impossible (mémoire pleine ou bloquée).</p>';
+if(tab=='Commandes')h+=`<input placeholder="Chercher un nom ou un numéro" value="${esc(q)}" oninput="q=this.value;list()" style="margin-bottom:10px"><div id="list"></div>`;
+if(tab=='Nouvelle')h+=`<div class="c"><label for="tel">Téléphone (ancien client : les mesures reviennent)</label><input id="tel" type="tel" onchange="reuse(this.value.trim())">${field('nom','Nom du client')}<h2>Mesures (cm)</h2><div class="g">${M.map((m,i)=>field('m'+i,m,'number')).join('')}</div><h2>Commande</h2>${field('art','Modèle (ex. boubou, robe)')}${field('date','Date de livraison','date')}<label for="pm">Photo du modèle</label><input id="pm" type="file" accept="image/*"><label for="pt">Photo du tissu</label><input id="pt" type="file" accept="image/*"><div class="g">${field('prix','Prix','number')}${field('paye','Acompte','number')}</div><p id="err" role="alert"></p><button class="p" onclick="add()">Enregistrer</button></div>`;
+if(tab=='Caisse'){
+const a=D.orders.reduce((s,o)=>s+o.paye,0),r=D.orders.reduce((s,o)=>s+o.prix-o.paye,0),d=D.exp.reduce((s,e)=>s+e.m,0);
+h+=`<div class="c">Encaissé : <b>${f(a)}</b><br>Dépenses : <b>${f(d)}</b><br>Solde en caisse : <b>${f(a-d)}</b><br>À recevoir : <b>${f(r)}</b></div><div class="c">${field('el','Dépense (ex. fil, boutons)')}${field('em','Montant','number')}<button class="p" onclick="spend()">Ajouter la dépense</button></div>${D.exp.map(e=>`<div class="c">${esc(e.l)} : ${f(e.m)}</div>`).reverse().join('')}`}
+if(tab=='Sauvegarde'){gis();h+=`<div class="c"><p>Vos données sont copiées dans votre Google Drive. Internet est nécessaire.</p><button class="p" onclick="backup()">Sauvegarder</button><button class="p" onclick="restore()">Restaurer</button><p id="msg" role="status">${esc(msg)}</p></div>`}
+$('app').innerHTML=h;
+$('nav').innerHTML=['Commandes','Nouvelle','Caisse','Sauvegarde'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${t}</button>`).join('');
+if(tab=='Commandes')list()}
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
