@@ -6,17 +6,17 @@
 <meta name="claude:search" content="Prototype d’application pour couturiers et tailleurs : commandes, mesures des clients, acomptes, dépenses et caisse. Interface mobile en français.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2f4bb5">
+<meta name="theme-color" content="#0c2358">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2033;--mut:#687089;--acc:#2f4bb5;--on:#fff;--line:#dfe2ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12141c;--card:#1c1f2b;--ink:#eef0f7;--mut:#9ca3bb;--acc:#8da2ff;--on:#10132a;--line:#2f3345}}
-:root[data-theme=dark]{--bg:#12141c;--card:#1c1f2b;--ink:#eef0f7;--mut:#9ca3bb;--acc:#8da2ff;--on:#10132a;--line:#2f3345}
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1b2033;--mut:#687089;--acc:#0c2358;--gold:#eaae16;--on:#fff;--line:#dfe2ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1429;--card:#13203d;--ink:#eef0f7;--mut:#9ca3bb;--acc:#eaae16;--gold:#eaae16;--on:#0c2358;--line:#2f3345}}
+:root[data-theme=dark]{--bg:#0a1429;--card:#13203d;--ink:#eef0f7;--mut:#9ca3bb;--acc:#eaae16;--gold:#eaae16;--on:#0c2358;--line:#2f3345}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
 main{max-width:520px;margin:auto;padding:16px}
-h1{font-size:1.3rem}h2{font-size:1rem;margin:20px 0 8px}
-.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+h1{font-size:1.3rem;color:var(--acc)}header{display:flex;align-items:center;gap:10px;background:#0c2358;color:#fff;padding:8px 16px;border-bottom:3px solid #eaae16}header img{width:44px;height:44px;border-radius:10px;background:#fff}header b{font-size:1.15rem}header small{display:block;color:#eaae16}.st{text-align:center}.st b{display:block;font-size:1.3rem;color:var(--acc)}h2{font-size:1rem;margin:20px 0 8px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;border-left:4px solid var(--gold);padding:12px;margin-bottom:10px;box-shadow:0 2px 6px rgba(12,35,88,.08)}
 small{color:var(--mut)}
 label{display:block;font-size:.85rem;color:var(--mut);margin:8px 0 2px}
 input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
@@ -31,6 +31,7 @@ a{color:var(--acc)}
 </style>
 </head>
 <body>
+<header><img src="logo.png" alt="Logo Atelier Couture"><div><b>Atelier Couture</b><small>Vos commandes, vos mesures, votre caisse</small></div></header>
 <main id="app"></main>
 <p style="text-align:center;margin:0 0 90px;font-size:.85rem"><a href="confidentialite.html">Confidentialité</a> · <a href="conditions.html">Conditions</a></p>
 <nav id="nav"></nav>
@@ -44,6 +45,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const f=n=>(+n||0).toLocaleString('fr-FR')+' FCFA';
 const M=['Poitrine','Taille','Hanches','Épaules','Manche','Cou','Longueur haut','Longueur pantalon'];
 const S=['En cours','Terminée','Livrée'];
+let ip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(tab=='Commandes'&&!q)draw()});
 let tab='Commandes',q='';
 const field=(id,l,t='text',v='')=>`<div><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v)}" ${t=='number'?'min="0" inputmode="decimal"':''}></div>`;
 const img=(file)=>new Promise(res=>{if(!file)return res('');const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.7))};i.onerror=()=>res('');i.src=u});
@@ -110,6 +112,10 @@ D=data;saved=true;save();say(saved?'Données restaurées.':'Mémoire du téléph
 function draw(){
 let h=`<h1>${tab=='Nouvelle'?'Nouvelle commande':tab}</h1>`;
 if(!saved)h+='<p>Attention : sauvegarde impossible (mémoire pleine ou bloquée).</p>';
+if(tab=='Commandes'){const ec=D.orders.filter(o=>o.etat=='En cours').length,rs=D.orders.reduce((a,o)=>a+o.prix-o.paye,0);
+if(ip)h+='<button class="p" onclick="ip.prompt();ip=null;draw()">📲 Installer l’application</button>';
+else if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)h+='<div class="c"><small>Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».</small></div>';
+h+=`<div class="g"><div class="c st"><b>${ec}</b><small>en cours</small></div><div class="c st"><b>${f(rs)}</b><small>à recevoir</small></div></div>`}
 if(tab=='Commandes')h+=`<input placeholder="Chercher un nom ou un numéro" value="${esc(q)}" oninput="q=this.value;list()" style="margin-bottom:10px"><div id="list"></div>`;
 if(tab=='Nouvelle')h+=`<div class="c"><label for="tel">Téléphone (ancien client : les mesures reviennent)</label><input id="tel" type="tel" onchange="reuse(this.value.trim())">${field('nom','Nom du client')}<h2>Mesures (cm)</h2><div class="g">${M.map((m,i)=>field('m'+i,m,'number')).join('')}</div><h2>Commande</h2>${field('art','Modèle (ex. boubou, robe)')}${field('date','Date de livraison','date')}<label for="pm">Photo du modèle</label><input id="pm" type="file" accept="image/*"><label for="pt">Photo du tissu</label><input id="pt" type="file" accept="image/*"><div class="g">${field('prix','Prix','number')}${field('paye','Acompte','number')}</div><p id="err" role="alert"></p><button class="p" onclick="add()">Enregistrer</button></div>`;
 if(tab=='Caisse'){
@@ -117,7 +123,7 @@ const a=D.orders.reduce((s,o)=>s+o.paye,0),r=D.orders.reduce((s,o)=>s+o.prix-o.p
 h+=`<div class="c">Encaissé : <b>${f(a)}</b><br>Dépenses : <b>${f(d)}</b><br>Solde en caisse : <b>${f(a-d)}</b><br>À recevoir : <b>${f(r)}</b></div><div class="c">${field('el','Dépense (ex. fil, boutons)')}${field('em','Montant','number')}<button class="p" onclick="spend()">Ajouter la dépense</button></div>${D.exp.map(e=>`<div class="c">${esc(e.l)} : ${f(e.m)}</div>`).reverse().join('')}`}
 if(tab=='Sauvegarde'){gis();h+=`<div class="c"><p>Vos données sont copiées dans votre Google Drive. Internet est nécessaire.</p><button class="p" onclick="backup()">Sauvegarder</button><button class="p" onclick="restore()">Restaurer</button><p id="msg" role="status">${esc(msg)}</p></div>`}
 $('app').innerHTML=h;
-$('nav').innerHTML=['Commandes','Nouvelle','Caisse','Sauvegarde'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${t}</button>`).join('');
+$('nav').innerHTML=[['Commandes','📋'],['Nouvelle','➕'],['Caisse','💰'],['Sauvegarde','☁️']].map(([t,e])=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${e}<br>${t}</button>`).join('');
 if(tab=='Commandes')list()}
 draw();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
